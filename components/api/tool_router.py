@@ -7,6 +7,7 @@ from pydantic import Field
 
 from ..models.api_models import (
     EXAMPLE_GENERATED_CONFIG,
+    ConfigurationSourceUrl,
     Deployment,
     DeploymentBuildInfo,
     DeploymentBuildState,
@@ -79,6 +80,13 @@ async def update_tool_config(
     # important for cases were we can't completely decide what config the user intended.
     warning_messages = handlers.get_component_type_warnings(config=updated_config)
     warning_messages.extend(handlers.get_config_version_warnings(config=updated_config))
+    if "source_url" in config.model_fields_set and isinstance(
+        config.source, ConfigurationSourceUrl
+    ):
+        warning_messages.append(
+            f"`source_url: '{config.source.url}'` is deprecated, "
+            f"replace with `source: {{ url: '{config.source.url}' }}`"
+        )
     messages = ResponseMessages(
         info=[f"Configuration for {toolname} updated successfully."],
         warning=warning_messages,
