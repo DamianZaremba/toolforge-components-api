@@ -88,31 +88,38 @@ def get_config_version_warnings(config: ToolConfig) -> list[str]:
 def get_and_refetch_config_if_needed(toolname: str, storage: Storage) -> ToolConfig:
     logger.debug("Checking if I should update the config from a source")
     config = get_tool_config(toolname=toolname, storage=storage)
-    if config.source != ConfigurationSourceUrl(url=PLACEHOLDER_DEFAULT_URL):
-        if isinstance(config.source, ConfigurationSourceUrl):
-            logger.info(f"Re-fetching config from source_url: {config.source.url}")
-            remote_config = _fetch_config_from_url(url=config.source.url)
+    source = config.source
+    # Backwards compatibility until `source_url` is removed
+    # Convert `source_url: https://my.host` into `source: {url: https://my.host}`
+    if config.source_url != PLACEHOLDER_DEFAULT_URL:
+        source = ConfigurationSourceUrl(url=config.source_url)
 
-        elif isinstance(config.source, ConfigurationSourceRepo):
-            logger.info(
-                f"Re-fetching config from source_repo: {config.source.repository}"
-            )
-            remote_config = _fetch_config_from_git(
-                url=config.source.repository.encoded_string(),
-                ref=config.source.ref,
-                path=config.source.path,
-            )
+    if source == ConfigurationSourceUrl(url=PLACEHOLDER_DEFAULT_URL):
+        logger.debug(f"No re-fetching of the config needed: {config}")
+        return config
 
-        else:
-            raise ValueError(f"Unknown source type: {config.source}")
+    if isinstance(source, ConfigurationSourceUrl):
+        logger.info(f"Re-fetching config from source_url: {source.url}")
+        remote_config = _fetch_config_from_url(url=source.url)
 
-        if remote_config != config:
-            # save the updated-config, so GET /{toolname}/config` matches the below
-            update_tool_config(toolname, remote_config, storage)
-        return remote_config
+    elif isinstance(source, ConfigurationSourceRepo):
+        logger.info(f"Re-fetching config from source_repo: {source.repository}")
+        remote_config = _fetch_config_from_git(
+            url=source.repository.encoded_string(),
+            ref=source.ref,
+            path=source.path,
+        )
 
-    logger.debug(f"No re-fetching of the config needed: {config}")
-    return config
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Unknown source type: {source}",
+        )
+
+    if remote_config != config:
+        # save the updated-config, so GET /{toolname}/config` matches the below
+        update_tool_config(toolname, remote_config, storage)
+    return remote_config
 
 
 def get_tool_config(toolname: str, storage: Storage) -> ToolConfig:
@@ -153,10 +160,12 @@ def _fetch_config_from_url(url: AnyHttpUrl) -> ToolConfig:
     return config
 
 
-def _download_file_from_git(repo_url: str, path: str, ref: str | None = None) -> str:
+def _download_file_from_git(repo_url: str, path: str, ref: str) -> str:
     logger.debug(
         f"Reading path '{path}' from ref '{ref}' in git repository '{repo_url}'"
     )
+    # "--end-of-options" makes git read repo_url, ref and path as values, not options.
+    # without it a ref can be used to make git run a program.
     with TemporaryDirectory(dir=get_settings().temporary_writable_directory) as tmpdir:
         # Create a bare repo
         result = subprocess.run(
@@ -172,7 +181,7 @@ def _download_file_from_git(repo_url: str, path: str, ref: str | None = None) ->
 
         # Add the upstream
         result = subprocess.run(
-            ["git", "remote", "add", "origin", repo_url],
+            ["git", "remote", "add", "--end-of-options", "origin", repo_url],
             cwd=tmpdir,
             capture_output=True,
             text=True,
@@ -184,12 +193,22 @@ def _download_file_from_git(repo_url: str, path: str, ref: str | None = None) ->
             )
             raise ValueError(f"git failed to add a remote for '{repo_url}'")
 
-        # Fetch the remote refs, either the specific one we are looking for (if specified) or all
-        fetch_command = ["git", "fetch", "--depth=1", "origin"]
-        if ref:
-            fetch_command.append(ref)
+        # Fetch the ref we are looking for. "--filter=blob:none" skips the files,
+        # `git show` below then downloads only the one we need.
         result = subprocess.run(
-            fetch_command, cwd=tmpdir, capture_output=True, text=True, check=False
+            [
+                "git",
+                "fetch",
+                "--depth=1",
+                "--filter=blob:none",
+                "--end-of-options",
+                "origin",
+                ref,
+            ],
+            cwd=tmpdir,
+            capture_output=True,
+            text=True,
+            check=False,
         )
         if result.returncode != 0:
             logger.error(
@@ -199,48 +218,10 @@ def _download_file_from_git(repo_url: str, path: str, ref: str | None = None) ->
                 f"git failed to fetch refs from the specified remote '{repo_url}'"
             )
 
-        # If the ref was not specified, then resolve it
-        if not ref:
-            result = subprocess.run(
-                ["git", "remote", "set-head", "origin", "--auto"],
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if result.returncode != 0:
-                logger.error(
-                    f"Failed to set the remote HEAD for "
-                    f"'{repo_url}'. Error: {result.stderr}"
-                )
-                raise ValueError(
-                    f"git failed to resolve the remote HEAD for '{repo_url}'"
-                )
-
-            result = subprocess.run(
-                ["git", "symbolic-ref", "refs/remotes/origin/HEAD"],
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if result.returncode != 0:
-                logger.error(
-                    f"Failed to get the symbolic ref for '{repo_url}'. Error: {result.stderr}"
-                )
-                raise ValueError(
-                    f"git failed to resolve the symbolic reference to the remote HEAD for '{repo_url}'"
-                )
-
-            ref = result.stdout.removeprefix("refs/remotes/origin/").strip()
-            logger.debug(
-                f"Resolved the remote ref as '{ref}' for the remote '{repo_url}'"
-            )
-
-        # Dump the object
-        remote_ref = f"origin/{ref}"
+        # Dump the object. FETCH_HEAD points to what was just fetched,
+        # `origin/<ref>` would only exist when ref is a branch name.
         result = subprocess.run(
-            ["git", "show", f"{remote_ref}:{path}"],
+            ["git", "show", "--end-of-options", f"FETCH_HEAD:{path}"],
             cwd=tmpdir,
             capture_output=True,
             text=True,
@@ -248,10 +229,10 @@ def _download_file_from_git(repo_url: str, path: str, ref: str | None = None) ->
         )
         if result.returncode != 0:
             logger.error(
-                f"Failed to show path '{path}' under ref '{remote_ref}' for the remote '{repo_url}'. Error: {result.stderr}"
+                f"Failed to show path '{path}' under ref '{ref}' for the remote '{repo_url}'. Error: {result.stderr}"
             )
             raise ValueError(
-                f"git failed to show '{path}' for ref '{remote_ref}' in remote '{repo_url}'"
+                f"git failed to show '{path}' for ref '{ref}' in remote '{repo_url}'"
             )
 
         raw_config = result.stdout
@@ -270,8 +251,18 @@ def _fetch_config_from_git(url: str, ref: str, path: str) -> ToolConfig:
             detail=f"Unable to retrieve config from source repository: {e}",
         ) from e
 
+    # yaml.safe_load raises ValueError, not yaml.YAMLError, for an impossible
+    # date like 2026-13-45
     try:
-        config = ToolConfig.model_validate(yaml.safe_load(raw_config))
+        loaded_config = yaml.safe_load(raw_config)
+    except (yaml.YAMLError, ValueError) as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not load configuration: {e}",
+        ) from e
+
+    try:
+        config = ToolConfig.model_validate(loaded_config)
     except ValidationError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

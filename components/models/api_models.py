@@ -88,7 +88,7 @@ class ConfigDefaults(ConfigBaseModel):
     ] = ConfigAlerts()
 
 
-class ConfigurationSourceUrl(BaseModel):
+class ConfigurationSourceUrl(ConfigBaseModel):
     url: AnyHttpUrl = Field(
         description=(
             "URL to retrieve configuration from. "
@@ -101,7 +101,7 @@ class ConfigurationSourceUrl(BaseModel):
     )
 
 
-class ConfigurationSourceRepo(BaseModel):
+class ConfigurationSourceRepo(ConfigBaseModel):
     repository: AnyGitUrl = Field(
         description=(
             "URL of the git repository to retrieve configuration from. "
@@ -115,13 +115,13 @@ class ConfigurationSourceRepo(BaseModel):
     ref: Annotated[
         str,
         Field(
-            description="Git ref to build from. This can be a tag, a branch name or a commit SHA.",
+            description="Git ref to read the config from. This can be a tag, a branch name or a full commit SHA. Note that short SHAs don't work.",
             examples=["main", "v1.2.3", "35b594f5d452c288c4a15fe667a7dfb94a7e5489"],
             title="Ref",
         ),
     ]
     path: str = Field(
-        description="Path of the configuration file within the git branch.",
+        description="Path of the configuration file within the repository.",
         examples=["toolforge.yaml"],
     )
 
@@ -437,7 +437,7 @@ class WebServiceComponentInfo(ConfigBaseModel):
 type ComponentInfo = (
     ContinuousComponentInfo | ScheduledComponentInfo | WebServiceComponentInfo
 )
-ConfigurationSource = ConfigurationSourceUrl | ConfigurationSourceRepo
+type ConfigurationSource = ConfigurationSourceUrl | ConfigurationSourceRepo
 
 
 class ToolConfig(ConfigBaseModel):
@@ -446,6 +446,7 @@ class ToolConfig(ConfigBaseModel):
         default=ConfigVersion.V1,
         json_schema_extra={"nullable": True},
     )
+    # TODO: remove source_url, deprecated in favour of source (T450016)
     source_url: AnyHttpUrl = Field(
         default=PLACEHOLDER_DEFAULT_URL,
         description=(
@@ -501,11 +502,13 @@ class ToolConfig(ConfigBaseModel):
                 f"point to the original components instead: {', '.join(non_authoritative_components)}"
             )
 
-        # Backwards compatibility until `source_url` is removed
-        # Convert `source_url: https://my.host` into `source: {url: https://my.host}`
-        if self.source_url and self.source_url != PLACEHOLDER_DEFAULT_URL:
-            self.source = ConfigurationSourceUrl(url=self.source_url)
-            self.source_url = PLACEHOLDER_DEFAULT_URL
+        if (
+            self.source_url != PLACEHOLDER_DEFAULT_URL
+            and self.source != ConfigurationSourceUrl(url=PLACEHOLDER_DEFAULT_URL)
+        ):
+            raise ValueError(
+                "Set either `source` or the deprecated `source_url`, not both"
+            )
 
         return self
 
