@@ -84,12 +84,21 @@ async def update_tool_config(
     # that they may have unintentionally created a different config.
     # important for cases were we can't completely decide what config the user intended.
     warning_messages.extend(handlers.get_component_type_warnings(config=updated_config))
-    if "source_url" in config.model_fields_set and isinstance(
-        config.source, ConfigurationSourceUrl
+    if "source_url" in config.model_fields_set:
+        warning_messages.append(
+            f"`source_url: '{config.source_url}'` is deprecated, "
+            f"replace with `source: {{ url: '{config.source_url}' }}`"
+        )
+    # source defaults to a placeholder url, so only warn when the user set it
+    if "source_url" in config.model_fields_set or (
+        "source" in config.model_fields_set
+        and isinstance(config.source, ConfigurationSourceUrl)
     ):
         warning_messages.append(
-            f"`source_url: '{config.source.url}'` is deprecated, "
-            f"replace with `source: {{ url: '{config.source.url}' }}`"
+            "Files fetched from a URL can be served from a web cache, so a deploy "
+            "may use an older version. If the file is in a git repository, use "
+            "`source: { repository: <git URL>, ref: <branch, tag or commit>, "
+            "path: <file path> }` instead, to avoid this caching behaviour."
         )
     messages = ResponseMessages(
         info=[f"Configuration for {toolname} updated successfully."],

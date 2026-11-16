@@ -39,6 +39,7 @@
               ]
             }
           },
+          "additionalProperties": false,
           "type": "object",
           "required": [
             "url"
@@ -60,7 +61,7 @@
             "ref": {
               "type": "string",
               "title": "Ref",
-              "description": "Git ref to build from. This can be a tag, a branch name or a commit SHA.",
+              "description": "Git ref to read the config from. This can be a tag, a branch name or a commit SHA.",
               "examples": [
                 "main",
                 "v1.2.3",
@@ -70,12 +71,13 @@
             "path": {
               "type": "string",
               "title": "Path",
-              "description": "Path of the configuration file within the git branch.",
+              "description": "Path of the configuration file within the repository.",
               "examples": [
                 "toolforge.yaml"
               ]
             }
           },
+          "additionalProperties": false,
           "type": "object",
           "required": [
             "repository",
@@ -84,9 +86,7 @@
           ],
           "title": "ConfigurationSourceRepo"
         }
-      ],
-      "title": "Source",
-      "description": "If passed, it will ignore anything else and try to fetch the configuration from the given source on every deploy."
+      ]
     },
     "defaults": {
       "properties": {

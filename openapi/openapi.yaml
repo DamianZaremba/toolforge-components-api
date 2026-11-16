@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Toolforge Components API
-  version: 0.16.0
+  version: 0.17.0
 servers:
 - url: http://127.0.0.1:8000
   description: Local direct development server.
@@ -683,6 +683,10 @@ components:
       additionalProperties: false
       type: object
       title: ConfigDefaults
+    ConfigurationSource:
+      anyOf:
+      - $ref: '#/components/schemas/ConfigurationSourceUrl'
+      - $ref: '#/components/schemas/ConfigurationSourceRepo'
     ConfigurationSourceRepo:
       properties:
         repository:
@@ -698,8 +702,8 @@ components:
         ref:
           type: string
           title: Ref
-          description: Git ref to build from. This can be a tag, a branch name or
-            a commit SHA.
+          description: Git ref to read the config from. This can be a tag, a branch
+            name or a commit SHA.
           examples:
           - main
           - v1.2.3
@@ -707,9 +711,10 @@ components:
         path:
           type: string
           title: Path
-          description: Path of the configuration file within the git branch.
+          description: Path of the configuration file within the repository.
           examples:
           - toolforge.yaml
+      additionalProperties: false
       type: object
       required:
       - repository
@@ -728,6 +733,7 @@ components:
             every deploy.
           examples:
           - https://gitlab.wikimedia.org/toolforge-repos/sample-complex-app-backend/-/raw/main/toolforge.yaml
+      additionalProperties: false
       type: object
       required:
       - url
@@ -1274,10 +1280,7 @@ components:
           description: '** Deprecated **. If passed, it will ignore anything else
             and try to fetch the configuration from the given URL on every deploy.'
         source:
-          anyOf:
-          - $ref: '#/components/schemas/ConfigurationSourceUrl'
-          - $ref: '#/components/schemas/ConfigurationSourceRepo'
-          title: Source
+          $ref: '#/components/schemas/ConfigurationSource'
           description: If passed, it will ignore anything else and try to fetch the
             configuration from the given source on every deploy.
         defaults:

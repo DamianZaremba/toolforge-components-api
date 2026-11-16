@@ -200,6 +200,26 @@ class TestUpdateToolConfig:
         assert "extra_field_1: Extra inputs are not permitted" in errors
         assert "internal_extra_field: Extra inputs are not permitted" in errors
 
+    def test_fails_with_both_source_and_source_url(
+        self, authenticated_client: TestClient
+    ):
+        sent_config = json.loads(
+            get_fake_tool_config().model_dump_json(exclude_unset=True)
+        )
+        sent_config["source_url"] = "https://example.org/toolforge.yaml"
+        sent_config["source"] = {
+            "repository": "https://gitlab.wikimedia.org/repos/some/repo.git",
+            "ref": "main",
+            "path": "toolforge.yaml",
+        }
+        raw_response = authenticated_client.post(
+            "/v1/tool/test-tool-1/config", json=sent_config
+        )
+
+        assert raw_response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        errors = "\n".join(raw_response.json()["messages"]["error"])
+        assert "Set either `source` or the deprecated `source_url`, not both" in errors
+
     def test_returns_warning_with_deprecated_source_url_field(
         self, authenticated_client: TestClient, monkeypatch: pytest.MonkeyPatch
     ):
@@ -216,12 +236,18 @@ class TestUpdateToolConfig:
             "/v1/tool/test-tool-1/config", json=component_config
         )
 
-        expected_tool_config = get_fake_tool_config(source={"url": "http://123.abc"})
+        expected_tool_config = get_fake_tool_config(source_url="http://123.abc")
 
         expected_messages = ResponseMessages(
             warning=[
                 "You are using a beta feature of Toolforge.",
                 "`source_url: 'http://123.abc/'` is deprecated, replace with `source: { url: 'http://123.abc/' }`",
+                (
+                    "Files fetched from a URL can be served from a web cache, so a deploy "
+                    "may use an older version. If the file is in a git repository, use "
+                    "`source: { repository: <git URL>, ref: <branch, tag or commit>, "
+                    "path: <file path> }` instead, to avoid this caching behaviour."
+                ),
             ],
             info=["Configuration for test-tool-1 updated successfully."],
         )
@@ -241,6 +267,12 @@ class TestUpdateToolConfig:
         expected_messages = ResponseMessages(
             warning=[
                 "You are using a beta feature of Toolforge.",
+                (
+                    "Files fetched from a URL can be served from a web cache, so a deploy "
+                    "may use an older version. If the file is in a git repository, use "
+                    "`source: { repository: <git URL>, ref: <branch, tag or commit>, "
+                    "path: <file path> }` instead, to avoid this caching behaviour."
+                ),
             ],
             info=["Configuration for test-tool-1 updated successfully."],
         )
@@ -267,6 +299,45 @@ class TestUpdateToolConfig:
         ) == expected_tool_config.model_dump(exclude_unset=True)
         assert gotten_response.messages == expected_messages
         get_mock.assert_called_once()
+
+    @pytest.mark.parametrize(
+        "file_content",
+        [
+            # tabs can't indent YAML
+            '{\n\t"name": "mediawiki/core"\n}\n',
+            # impossible date
+            "description: 2026-13-45\n",
+        ],
+    )
+    def test_fails_when_source_repo_file_is_not_valid_yaml(
+        self,
+        authenticated_client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        file_content: str,
+    ):
+        get_settings().temporary_writable_directory = PosixPath("/tmp")
+        sent_config = json.loads(
+            get_fake_tool_config(
+                source={
+                    "repository": "https://gitlab-example.wikimedia.org/some-repo.git",
+                    "ref": "main",
+                    "path": "toolforge.yaml",
+                }
+            ).model_dump_json(exclude_unset=True)
+        )
+        subprocess_mock = MagicMock()
+        subprocess_mock.return_value = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout=file_content, stderr=""
+        )
+        monkeypatch.setattr(subprocess, "run", subprocess_mock)
+
+        raw_response = authenticated_client.post(
+            "/v1/tool/test-tool-1/config", json=sent_config
+        )
+
+        assert raw_response.status_code == status.HTTP_400_BAD_REQUEST
+        errors = "\n".join(raw_response.json()["messages"]["error"])
+        assert "Could not load configuration" in errors
 
     def test_fails_with_missing_referenced_component(
         self, authenticated_client: TestClient
@@ -408,6 +479,12 @@ class TestUpdateToolConfig:
                 (
                     "`source_url: 'http://idontexist.local/myconfig'` is deprecated, "
                     "replace with `source: { url: 'http://idontexist.local/myconfig' }`"
+                ),
+                (
+                    "Files fetched from a URL can be served from a web cache, so a deploy "
+                    "may use an older version. If the file is in a git repository, use "
+                    "`source: { repository: <git URL>, ref: <branch, tag or commit>, "
+                    "path: <file path> }` instead, to avoid this caching behaviour."
                 ),
             ],
             info=["Configuration for test-tool-1 updated successfully."],
