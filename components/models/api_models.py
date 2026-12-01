@@ -536,6 +536,7 @@ class Deployment(BaseModel):
             builds=builds,
             runs=runs,
             tool_config=tool_config,
+            status=DeploymentState.pending,
             force_build=force_build,
             force_run=force_run,
         )

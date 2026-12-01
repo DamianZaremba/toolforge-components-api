@@ -9,6 +9,7 @@ from components.models.api_models import (
     ComponentInfo,
     ContinuousComponentInfo,
     ContinuousRunInfo,
+    Deployment,
     ScheduledComponentInfo,
     ScheduledRunInfo,
     SourceBuildInfo,
@@ -16,6 +17,7 @@ from components.models.api_models import (
     WebServiceComponentInfo,
     WebServiceRunInfo,
 )
+from tests.testlibs import get_tool_config
 from tests.utils import cases
 
 BUILD_JSON = {
@@ -218,3 +220,16 @@ class TestComponentInfo:
 
         with pytest.raises(ValidationError, match=f"{re.escape(expected_error)}\n"):
             ToolConfig.model_validate(tool_config_json)
+
+
+class TestDeployment:
+    def test_new_deployment_keeps_its_pending_status_when_unset_fields_are_excluded(
+        self,
+    ):
+        deployment = Deployment.get_new_deployment(
+            builds={}, runs={}, tool_config=get_tool_config()
+        )
+
+        assert deployment.model_dump(mode="json", exclude_unset=True)["status"] == (
+            "pending"
+        )
