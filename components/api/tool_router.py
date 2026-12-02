@@ -6,7 +6,6 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, Query
 from pydantic import Field
 
 from ..models.api_models import (
-    BETA_WARNING_MESSAGE,
     EXAMPLE_GENERATED_CONFIG,
     Deployment,
     DeploymentBuildInfo,
@@ -59,11 +58,8 @@ def get_tool_config(
     storage: Annotated[Storage, Depends(get_storage)],
 ) -> ToolConfigResponse:
     """Retrieve the configuration for a specific tool."""
-    warning_messages: list[str] = [BETA_WARNING_MESSAGE]
     config = handlers.get_tool_config(toolname, storage)
-    return ToolConfigResponse(
-        data=config, messages=ResponseMessages(warning=warning_messages)
-    )
+    return ToolConfigResponse(data=config, messages=ResponseMessages())
 
 
 @header_auth_router.post("/{toolname}/config", response_model_exclude_unset=True)
@@ -73,7 +69,6 @@ async def update_tool_config(
     storage: Annotated[Storage, Depends(get_storage)],
 ) -> ToolConfigResponse:
     """Update or create the configuration for a specific tool."""
-    warning_messages: list[str] = [BETA_WARNING_MESSAGE]
     handlers.update_tool_config(toolname=toolname, config=config, storage=storage)
     # trigger a fetch from source_url if there was any
     updated_config = handlers.get_and_refetch_config_if_needed(
@@ -82,7 +77,7 @@ async def update_tool_config(
     # atleast warn users in cases were they omit component_type,
     # that they may have unintentionally created a different config.
     # important for cases were we can't completely decide what config the user intended.
-    warning_messages.extend(handlers.get_component_type_warnings(config=updated_config))
+    warning_messages = handlers.get_component_type_warnings(config=updated_config)
     messages = ResponseMessages(
         info=[f"Configuration for {toolname} updated successfully."],
         warning=warning_messages,
