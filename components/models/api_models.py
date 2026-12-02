@@ -564,12 +564,9 @@ class GetToolsWithConfigData(BaseModel):
     matching_tools: list[str]
 
 
-BETA_WARNING_MESSAGE = "You are using a beta feature of Toolforge."
-
-
 class ResponseMessages(BaseModel):
     info: list[str] = []
-    warning: list[str] = [BETA_WARNING_MESSAGE]
+    warning: list[str] = []
     error: list[str] = []
 
 

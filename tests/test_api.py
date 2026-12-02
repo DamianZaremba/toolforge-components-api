@@ -117,7 +117,6 @@ class TestUpdateToolConfig:
     def test_succeeds_with_valid_config(self, authenticated_client: TestClient):
         expected_tool_config = get_fake_tool_config()
         expected_messages = ResponseMessages(
-            warning=["You are using a beta feature of Toolforge."],
             info=["Configuration for test-tool-1 updated successfully."],
         )
         raw_response = authenticated_client.post(
@@ -207,9 +206,6 @@ class TestUpdateToolConfig:
         )
 
         expected_messages = ResponseMessages(
-            warning=[
-                "You are using a beta feature of Toolforge.",
-            ],
             info=["Configuration for test-tool-1 updated successfully."],
         )
         sent_config_json = json.loads(
@@ -326,7 +322,6 @@ class TestUpdateToolConfig:
         }
         expected_messages = ResponseMessages(
             warning=[
-                "You are using a beta feature of Toolforge.",
                 (
                     "Component my-continuous has no component_type, it will be deployed as a continuous component. \n"
                     "Add 'component_type: continuous' to the component to remove this warning."
@@ -368,7 +363,6 @@ class TestUpdateToolConfig:
         monkeypatch.setattr(requests, "get", get_mock)
         expected_messages = ResponseMessages(
             warning=[
-                "You are using a beta feature of Toolforge.",
                 (
                     "Component my-continuous has no component_type, it will be deployed as a continuous component. \n"
                     "Add 'component_type: continuous' to the component to remove this warning."
@@ -401,10 +395,8 @@ class TestGetToolConfig:
 
     def test_retrieves_the_set_config(self, authenticated_client: TestClient):
         create_tool_config(authenticated_client)
-        BETA_WARNING_MESSAGE = "You are using a beta feature of Toolforge."
-
         expected_response = ToolConfigResponse(
-            messages=ResponseMessages(warning=[BETA_WARNING_MESSAGE]),
+            messages=ResponseMessages(),
             data=ToolConfig.model_validate(
                 get_fake_tool_config().model_dump(exclude_unset=True)
             ),
@@ -1651,9 +1643,7 @@ class TestGetToolsWithConfig:
             },
             "messages": {
                 "info": [],
-                "warning": [
-                    "You are using a beta feature of Toolforge.",
-                ],
+                "warning": [],
                 "error": [],
             },
         }
@@ -1691,9 +1681,7 @@ class TestGetToolsWithConfig:
             },
             "messages": {
                 "info": [],
-                "warning": [
-                    "You are using a beta feature of Toolforge.",
-                ],
+                "warning": [],
                 "error": [],
             },
         }
@@ -1764,9 +1752,7 @@ class TestGetToolsWithConfig:
             "tf-test-2",
         ]
         assert gotten_response_json["messages"]["info"] == []
-        assert gotten_response_json["messages"]["warning"] == [
-            "You are using a beta feature of Toolforge."
-        ]
+        assert gotten_response_json["messages"]["warning"] == []
         gotten_errors = gotten_response_json["messages"]["error"]
         assert len(gotten_errors) == 3
         assert gotten_errors[0].startswith("Error parsing config malformed-config-1")
