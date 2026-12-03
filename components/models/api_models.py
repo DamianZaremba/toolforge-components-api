@@ -87,6 +87,44 @@ class ConfigDefaults(ConfigBaseModel):
     ] = ConfigAlerts()
 
 
+class ConfigurationSourceUrl(ConfigBaseModel):
+    url: AnyHttpUrl = Field(
+        description=(
+            "URL to retrieve configuration from. "
+            "If passed, it will ignore anything else and try to fetch the configuration from the given "
+            "URL on every deploy."
+        ),
+        examples=[
+            "https://gitlab.wikimedia.org/toolforge-repos/sample-complex-app-backend/-/raw/main/toolforge.yaml"
+        ],
+    )
+
+
+class ConfigurationSourceRepo(ConfigBaseModel):
+    repository: AnyGitUrl = Field(
+        description=(
+            "URL of the git repository to retrieve configuration from. "
+            "If passed, it will ignore anything else and try to fetch the configuration from the given "
+            "URL on every deploy."
+        ),
+        examples=[
+            "https://gitlab.wikimedia.org/toolforge-repos/sample-complex-app-backend.git"
+        ],
+    )
+    ref: Annotated[
+        str,
+        Field(
+            description="Git ref to read the config from. This can be a tag, a branch name or a commit SHA.",
+            examples=["main", "v1.2.3", "35b594f5d452c288c4a15fe667a7dfb94a7e5489"],
+            title="Ref",
+        ),
+    ]
+    path: str = Field(
+        description="Path of the configuration file within the repository.",
+        examples=["toolforge.yaml"],
+    )
+
+
 class SourceBuildInfo(ConfigBaseModel):
     repository: AnyGitUrl = Field(
         description="URL of the public git repository with the code to build.",
@@ -383,6 +421,7 @@ class WebServiceComponentInfo(ConfigBaseModel):
 type ComponentInfo = (
     ContinuousComponentInfo | ScheduledComponentInfo | WebServiceComponentInfo
 )
+type ConfigurationSource = ConfigurationSourceUrl | ConfigurationSourceRepo
 
 
 class ToolConfig(ConfigBaseModel):
@@ -394,8 +433,17 @@ class ToolConfig(ConfigBaseModel):
     source_url: AnyHttpUrl = Field(
         default=PLACEHOLDER_DEFAULT_URL,
         description=(
+            "** Deprecated **. "
             "If passed, it will ignore anything else and try to fetch the configuration from the given "
             "URL on every deploy."
+        ),
+        json_schema_extra=remove_default_from_schema,
+    )
+    source: ConfigurationSource = Field(
+        default=ConfigurationSourceUrl(url=PLACEHOLDER_DEFAULT_URL),
+        description=(
+            "If passed, it will ignore anything else and try to fetch the configuration from the given "
+            "source on every deploy."
         ),
         json_schema_extra=remove_default_from_schema,
     )
@@ -435,6 +483,14 @@ class ToolConfig(ConfigBaseModel):
             raise ValueError(
                 "The following components reuse builds from components that also use reuse_from. They should "
                 f"point to the original components instead: {', '.join(non_authoritative_components)}"
+            )
+
+        if (
+            self.source_url != PLACEHOLDER_DEFAULT_URL
+            and self.source != ConfigurationSourceUrl(url=PLACEHOLDER_DEFAULT_URL)
+        ):
+            raise ValueError(
+                "Set either `source` or the deprecated `source_url`, not both"
             )
 
         return self
