@@ -60,3 +60,13 @@ repos:
     rev: 8465885e86bfb069f0025c50a34670653a4cfd8b
     hooks:
       - id: check-openapi-version-bump
+
+  - repo: https://github.com/errata-ai/vale
+    rev: 16d3a7f
+    hooks:
+      - id: vale
+        name: vale sync
+        pass_filenames: false
+        args: [sync]
+      - id: vale
+        args: [--output=line, --minAlertLevel=error]
