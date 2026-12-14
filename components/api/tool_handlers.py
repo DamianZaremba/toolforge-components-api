@@ -68,6 +68,18 @@ def get_component_type_warnings(config: ToolConfig) -> list[str]:
     return warnings
 
 
+def get_config_version_warnings(config: ToolConfig) -> list[str]:
+    if config.config_version != ConfigVersion.V1_BETA1:
+        return []
+
+    return [
+        (
+            "config_version v1beta1 is deprecated.\n"
+            "Change it to 'config_version: v1' to remove this warning."
+        )
+    ]
+
+
 def get_and_refetch_config_if_needed(toolname: str, storage: Storage) -> ToolConfig:
     logger.debug("Checking if I should update the config from source_url")
     config = get_tool_config(toolname=toolname, storage=storage)
@@ -311,7 +323,7 @@ def generate_tool_config(
     return (
         ToolConfig(
             components=components,
-            config_version=ConfigVersion.V1_BETA1,
+            config_version=ConfigVersion.V1,
         ),
         messages,
     )

@@ -57,6 +57,7 @@ def remove_default_from_schema(schema: dict[str, Any]) -> None:
 # TODO: Switch to using StrEnum. Not doing it here because we might want to check for other cases too
 class ConfigVersion(str, Enum):
     V1_BETA1 = "v1beta1"
+    V1 = "v1"
 
 
 class ComponentType(StrEnum):
@@ -386,9 +387,9 @@ type ComponentInfo = (
 
 
 class ToolConfig(ConfigBaseModel):
-    config_version: Literal[ConfigVersion.V1_BETA1] | None = Field(
-        examples=["v1beta1"],
-        default=ConfigVersion.V1_BETA1,
+    config_version: Literal[ConfigVersion.V1, ConfigVersion.V1_BETA1] | None = Field(
+        examples=["v1"],
+        default=ConfigVersion.V1,
         json_schema_extra={"nullable": True},
     )
     source_url: AnyHttpUrl = Field(

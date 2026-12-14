@@ -380,6 +380,29 @@ class TestUpdateToolConfig:
         gotten_response = ToolConfigResponse.model_validate(raw_response.json())
         assert gotten_response.messages == expected_messages
 
+    def test_returns_warning_for_config_version_v1beta1(
+        self, authenticated_client: TestClient
+    ):
+        tool_config = get_fake_tool_config(config_version="v1beta1")
+        expected_messages = ResponseMessages(
+            warning=[
+                (
+                    "config_version v1beta1 is deprecated.\n"
+                    "Change it to 'config_version: v1' to remove this warning."
+                ),
+            ],
+            info=["Configuration for test-tool-1 updated successfully."],
+        )
+
+        raw_response = authenticated_client.post(
+            "/v1/tool/test-tool-1/config",
+            content=tool_config.model_dump_json(exclude_unset=True),
+        )
+
+        assert raw_response.status_code == status.HTTP_200_OK
+        gotten_response = ToolConfigResponse.model_validate(raw_response.json())
+        assert gotten_response.messages == expected_messages
+
 
 class TestGetToolConfig:
     def test_returns_not_found_when_tool_does_not_exist(
@@ -502,7 +525,7 @@ class TestCreateDeployment:
         monkeypatch.setattr(k8s_storage, "k8s", storage_k8s_cli)
 
         expected_k8s_config = {
-            "config_version": "v1beta1",
+            "config_version": "v1",
             "components": {
                 "component1": {
                     "build": {

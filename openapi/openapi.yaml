@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Toolforge Components API
-  version: 0.16.0
+  version: 0.17.0
 servers:
 - url: http://127.0.0.1:8000
   description: Local direct development server.
@@ -1203,12 +1203,14 @@ components:
         config_version:
           anyOf:
           - type: string
-            const: v1beta1
+            enum:
+            - v1
+            - v1beta1
           - type: 'null'
           title: Config Version
-          default: v1beta1
+          default: v1
           examples:
-          - v1beta1
+          - v1
           nullable: true
         source_url:
           type: string

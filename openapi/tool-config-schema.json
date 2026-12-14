@@ -4,16 +4,19 @@
       "anyOf": [
         {
           "type": "string",
-          "const": "v1beta1"
+          "enum": [
+            "v1",
+            "v1beta1"
+          ]
         },
         {
           "type": "null"
         }
       ],
       "title": "Config Version",
-      "default": "v1beta1",
+      "default": "v1",
       "examples": [
-        "v1beta1"
+        "v1"
       ],
       "nullable": true
     },
