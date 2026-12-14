@@ -122,6 +122,27 @@
                       "reuse_from"
                     ],
                     "title": "SourceBuildReference"
+                  },
+                  {
+                    "properties": {
+                      "use_prebuilt": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "title": "Use Prebuilt",
+                        "description": "Existing image to use instead of building one, for example a Toolforge image from `toolforge jobs images` or an image built by another tool.",
+                        "examples": [
+                          "python3.11",
+                          "tool-<tool>/<image>:<tag>"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "use_prebuilt"
+                    ],
+                    "title": "PrebuiltBuildInfo"
                   }
                 ],
                 "title": "Build"
@@ -339,6 +360,27 @@
                       "reuse_from"
                     ],
                     "title": "SourceBuildReference"
+                  },
+                  {
+                    "properties": {
+                      "use_prebuilt": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "title": "Use Prebuilt",
+                        "description": "Existing image to use instead of building one, for example a Toolforge image from `toolforge jobs images` or an image built by another tool.",
+                        "examples": [
+                          "python3.11",
+                          "tool-<tool>/<image>:<tag>"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "use_prebuilt"
+                    ],
+                    "title": "PrebuiltBuildInfo"
                   }
                 ],
                 "title": "Build"
@@ -535,6 +577,27 @@
                       "reuse_from"
                     ],
                     "title": "SourceBuildReference"
+                  },
+                  {
+                    "properties": {
+                      "use_prebuilt": {
+                        "type": "string",
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "title": "Use Prebuilt",
+                        "description": "Existing image to use instead of building one, for example a Toolforge image from `toolforge jobs images` or an image built by another tool.",
+                        "examples": [
+                          "python3.11",
+                          "tool-<tool>/<image>:<tag>"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "use_prebuilt"
+                    ],
+                    "title": "PrebuiltBuildInfo"
                   }
                 ],
                 "title": "Build"

@@ -32,6 +32,7 @@ from components.models.api_models import (
     DeploymentRunInfo,
     DeploymentRunState,
     DeploymentState,
+    PrebuiltBuildInfo,
     SourceBuildInfo,
     SourceBuildReference,
     ToolConfig,
@@ -1455,6 +1456,109 @@ class TestDoDeploy:
                 ),
             ],
             any_order=True,
+        )
+
+    def test_skips_build_and_runs_prebuilt_component_with_its_image(
+        self, monkeypatch: MonkeyPatch
+    ):
+        my_storage = MockStorage()
+        my_tool_config = ToolConfig(
+            components={
+                "my-component": ContinuousComponentInfo(
+                    build=PrebuiltBuildInfo(use_prebuilt="python3.11"),
+                    run=ContinuousRunInfo(command="my-command"),
+                ),
+            },
+        )
+        my_deployment = get_deployment_from_tool_config(tool_config=my_tool_config)
+        my_storage.create_deployment(tool_name="my-tool", deployment=my_deployment)
+
+        toolforge_client_mock = MagicMock(spec=ToolforgeClient)
+        monkeypatch.setattr(
+            "components.runtime.toolforge.get_toolforge_client",
+            lambda: toolforge_client_mock,
+        )
+        toolforge_client_mock.patch.return_value = JobsUpdateResponse(
+            messages=JobsResponseMessages(), job_changed=True
+        ).model_dump()
+
+        do_deploy(
+            deployment=my_deployment,
+            storage=my_storage,
+            tool_config=my_tool_config,
+            tool_name="my-tool",
+            runtime=get_runtime(settings=get_settings()),
+        )
+
+        gotten_deployment = my_storage.list_deployments(tool_name="my-tool")[0]
+        assert gotten_deployment.status == DeploymentState.successful
+        assert gotten_deployment.builds["my-component"] == DeploymentBuildInfo(
+            build_id="no-build-needed",
+            build_status=DeploymentBuildState.skipped,
+            build_long_status="Using prebuilt image python3.11",
+            build_image="python3.11",
+        )
+        # no build is looked up or started
+        toolforge_client_mock.get.assert_not_called()
+        toolforge_client_mock.post.assert_not_called()
+        toolforge_client_mock.patch.assert_called_once_with(
+            "/jobs/v1/tool/my-tool/jobs/",
+            json={
+                "job_type": "continuous",
+                "cmd": "my-command",
+                "name": "my-component",
+                "imagename": "python3.11",
+            },
+            verify=True,
+        )
+
+    def test_runs_component_reusing_a_prebuilt_component_with_the_same_image(
+        self, monkeypatch: MonkeyPatch
+    ):
+        my_storage = MockStorage()
+        my_tool_config = ToolConfig(
+            components={
+                "my-component": ContinuousComponentInfo(
+                    build=PrebuiltBuildInfo(use_prebuilt="python3.11"),
+                    run=ContinuousRunInfo(command="my-command"),
+                ),
+                "child-component": ContinuousComponentInfo(
+                    build=SourceBuildReference(reuse_from="my-component"),
+                    run=ContinuousRunInfo(command="my-second-command"),
+                ),
+            },
+        )
+        my_deployment = get_deployment_from_tool_config(tool_config=my_tool_config)
+        my_storage.create_deployment(tool_name="my-tool", deployment=my_deployment)
+
+        toolforge_client_mock = MagicMock(spec=ToolforgeClient)
+        monkeypatch.setattr(
+            "components.runtime.toolforge.get_toolforge_client",
+            lambda: toolforge_client_mock,
+        )
+        toolforge_client_mock.patch.return_value = JobsUpdateResponse(
+            messages=JobsResponseMessages(), job_changed=True
+        ).model_dump()
+
+        do_deploy(
+            deployment=my_deployment,
+            storage=my_storage,
+            tool_config=my_tool_config,
+            tool_name="my-tool",
+            runtime=get_runtime(settings=get_settings()),
+        )
+
+        gotten_deployment = my_storage.list_deployments(tool_name="my-tool")[0]
+        assert gotten_deployment.status == DeploymentState.successful
+        toolforge_client_mock.patch.assert_any_call(
+            "/jobs/v1/tool/my-tool/jobs/",
+            json={
+                "job_type": "continuous",
+                "cmd": "my-second-command",
+                "name": "child-component",
+                "imagename": "python3.11",
+            },
+            verify=True,
         )
 
     def test_starts_build_and_runs_single_webservice_component(
