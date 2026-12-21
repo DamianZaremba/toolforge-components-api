@@ -10,6 +10,7 @@ from components.models.api_models import (
     ContinuousComponentInfo,
     ContinuousRunInfo,
     Deployment,
+    PrebuiltBuildInfo,
     ScheduledComponentInfo,
     ScheduledRunInfo,
     SourceBuildInfo,
@@ -97,6 +98,19 @@ class TestComponentInfo:
                 {"component_type": "webservice"},
                 WebServiceComponentInfo(
                     component_type="webservice", build=BUILD, run=WebServiceRunInfo()
+                ),
+            ],
+        ],
+        [
+            "build use_prebuilt -> component with prebuilt image",
+            [
+                {
+                    "build": {"use_prebuilt": "python3.11"},
+                    "run": {"command": "my-command"},
+                },
+                ContinuousComponentInfo(
+                    build=PrebuiltBuildInfo(use_prebuilt="python3.11"),
+                    run=ContinuousRunInfo(command="my-command"),
                 ),
             ],
         ],

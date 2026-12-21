@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Toolforge Components API
-  version: 0.17.0
+  version: 0.18.0
 servers:
 - url: http://127.0.0.1:8000
   description: Local direct development server.
@@ -683,6 +683,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SourceBuildInfo'
           - $ref: '#/components/schemas/SourceBuildReference'
+          - $ref: '#/components/schemas/PrebuiltBuildInfo'
           title: Build
         run:
           $ref: '#/components/schemas/ContinuousRunInfo'
@@ -1009,6 +1010,24 @@ components:
       - tcp
       - udp
       title: PortProtocol
+    PrebuiltBuildInfo:
+      properties:
+        use_prebuilt:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Use Prebuilt
+          description: Existing image to use instead of building one, for example
+            a Toolforge image from `toolforge jobs images` or an image built by another
+            tool.
+          examples:
+          - python3.11
+          - tool-<tool>/<image>:<tag>
+      additionalProperties: false
+      type: object
+      required:
+      - use_prebuilt
+      title: PrebuiltBuildInfo
     ResponseMessages:
       properties:
         info:
@@ -1037,6 +1056,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SourceBuildInfo'
           - $ref: '#/components/schemas/SourceBuildReference'
+          - $ref: '#/components/schemas/PrebuiltBuildInfo'
           title: Build
         run:
           $ref: '#/components/schemas/ScheduledRunInfo'
@@ -1262,6 +1282,7 @@ components:
           anyOf:
           - $ref: '#/components/schemas/SourceBuildInfo'
           - $ref: '#/components/schemas/SourceBuildReference'
+          - $ref: '#/components/schemas/PrebuiltBuildInfo'
           title: Build
         run:
           $ref: '#/components/schemas/WebServiceRunInfo'

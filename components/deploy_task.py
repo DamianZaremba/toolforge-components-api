@@ -18,6 +18,7 @@ from .models.api_models import (
     DeploymentRunInfo,
     DeploymentRunState,
     DeploymentState,
+    PrebuiltBuildInfo,
     ScheduledComponentInfo,
     SourceBuildInfo,
     SourceBuildReference,
@@ -388,13 +389,18 @@ def _start_builds(
                 build_long_status=f"Component re-uses build from {component.build.reuse_from}",
             )
             logger.debug(f"Skipping reuse_from build for {component}")
-        else:
+        elif isinstance(component.build, PrebuiltBuildInfo):
             new_build_info = DeploymentBuildInfo(
                 build_id=DeploymentBuildInfo.NO_BUILD_NEEDED,
                 build_status=DeploymentBuildState.skipped,
-                build_long_status="Not a build-service based job",
+                build_long_status=f"Using prebuilt image {component.build.use_prebuilt}",
+                build_image=component.build.use_prebuilt,
             )
-            logger.debug("Skipping non-source build ")
+            logger.debug(f"Skipping build for prebuilt image component {component}")
+        else:
+            raise BuildFailed(
+                f"Unsupported build type for component {component_name}: {type(component.build).__name__}"
+            )
 
         all_builds[component_name] = new_build_info
         update_build_info_func(build_info=all_builds)

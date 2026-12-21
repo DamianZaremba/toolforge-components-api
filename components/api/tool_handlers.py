@@ -28,6 +28,7 @@ from ..models.api_models import (
     Deployment,
     DeploymentState,
     DeployToken,
+    PrebuiltBuildInfo,
     ScheduledComponentInfo,
     ScheduledRunInfo,
     SourceBuildInfo,
@@ -248,7 +249,7 @@ def _get_run_for_job(
 
 
 def _get_component_for_job(
-    job: AnyDefinedJob, existing_builds: list[BuildsBuild]
+    job: AnyDefinedJob, existing_builds: list[BuildsBuild], tool_name: str
 ) -> tuple[ComponentInfo | None, str]:
     match job:
         case (
@@ -264,12 +265,16 @@ def _get_component_for_job(
                 f"Job {job.name} is not a continuous, scheduled or webservice job, it's not supported yet, skipping",
             )
 
-    build = _get_build_for_job(job=job, existing_builds=existing_builds)
+    build: SourceBuildInfo | PrebuiltBuildInfo | None = _get_build_for_job(
+        job=job, existing_builds=existing_builds
+    )
     if not build:
-        return (
-            None,
-            f"Job {job.name} seems not to be a build-service based job (or no build found for it), skipping",
-        )
+        if job.imagename.startswith(f"tool-{tool_name}/"):
+            return (
+                None,
+                f"Job {job.name} uses this tool's image {job.imagename}, but no build of an image named {job.name} was found, skipping",
+            )
+        build = PrebuiltBuildInfo(use_prebuilt=job.imagename)
 
     run = _get_run_for_job(job=job)
     match run:
@@ -308,7 +313,7 @@ def generate_tool_config(
     components: dict[str, ComponentInfo] = {}
     for job in jobs:
         maybe_component, new_message = _get_component_for_job(
-            job=job, existing_builds=builds
+            job=job, existing_builds=builds, tool_name=toolname
         )
         if new_message:
             messages.append(new_message)
